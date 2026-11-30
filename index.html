@@ -3925,16 +3925,31 @@ async function startVisualCamera() {
 
     try {
 
-     const waiting = snapshot.docs.filter(item => {
+     
+const waiting = snapshot.docs.filter(item => {
 
-      const data = item.data();
+ const data = item.data();
 
-      return data.updatedAt &&
-       Date.now() -
-        data.updatedAt.toMillis() < 120000 &&
-       data.preference === "tous";
+ return data.updatedAt &&
+  Date.now() - data.updatedAt.toMillis() < 120000 &&
+  ["homme", "femme"].includes(data.genre);
 
-     }).sort((a,b) => a.id.localeCompare(b.id));
+}).sort((a,b) => a.id.localeCompare(b.id));
+
+if (waiting.length === 2) {
+
+ const a = waiting[0].data();
+ const b = waiting[1].data();
+
+ if (
+  (a.preference !== "tous" &&
+   a.preference !== b.genre) ||
+  (b.preference !== "tous" &&
+   b.preference !== a.genre)
+ ) return;
+
+}
+     
 
      if (waiting.length !== 2) return;
 
