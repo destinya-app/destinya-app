@@ -626,6 +626,85 @@ Retour aux messages
 
 </section>
  
+<section id="visualPage" class="hidden">
+
+ <div style="background:linear-gradient(145deg,#ffa34d,#ff1681);border-radius:25px;padding:15px;color:white;text-align:center;">
+
+  <h2 style="color:white;">
+   Rencontre visuelle
+  </h2>
+
+  <div style="position:relative;height:400px;background:#191919;border-radius:22px;overflow:hidden;">
+
+   <video id="remoteVisual"
+    autoplay playsinline
+    style="width:100%;height:100%;object-fit:cover;">
+   </video>
+
+   <video id="localVisual"
+    autoplay muted playsinline
+    style="position:absolute;right:12px;bottom:12px;width:95px;height:135px;object-fit:cover;border:2px solid white;border-radius:15px;background:#333;">
+   </video>
+
+   <div id="visualStatus"
+    style="position:absolute;top:15px;left:10px;right:10px;color:white;background:#0006;padding:10px;border-radius:20px;">
+    Prêt à rencontrer quelqu'un
+   </div>
+
+  </div>
+
+  <div style="display:flex;justify-content:space-around;gap:8px;margin:15px 0;">
+
+   <button id="visualMic"
+    style="border-radius:50%;width:55px;height:55px;padding:0;">
+    🎙️
+   </button>
+
+   <button id="visualCamera"
+    style="border-radius:50%;width:55px;height:55px;padding:0;">
+    🔄
+   </button>
+
+   <button id="stopVisual"
+    style="background:#e53935;border-radius:50%;width:55px;height:55px;padding:0;">
+    📞
+   </button>
+
+   <button id="nextVisual"
+    style="border-radius:50%;width:55px;height:55px;padding:0;">
+    ⏭️
+   </button>
+
+  </div>
+
+  <select id="visualGender">
+   <option value="tous">Peu importe</option>
+   <option value="homme">Homme</option>
+   <option value="femme">Femme</option>
+  </select>
+
+  <button id="startVisual" class="primary">
+   Nouvelle rencontre
+  </button>
+
+  <button id="reportVisual" class="secondary">
+   Signaler
+  </button>
+
+  <button id="blockVisual" class="secondary">
+   Bloquer
+  </button>
+
+  <button id="backVisual" class="secondary"
+   onclick="showPage('account')">
+   ← Retour
+  </button>
+
+ </div>
+
+</section>
+
+ 
 </main>
 
 <script>
