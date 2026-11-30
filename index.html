@@ -3176,9 +3176,11 @@ document.getElementById("detectLocation")
 
 const voiceTones = createVoiceTones();
 
+
 let voiceStream = null;
 let voiceUser = null;
 let voiceBusy = false;
+let voiceTransport = null;
 
 $("startVoice").addEventListener("click", async () => {
  if (voiceBusy || voiceStream) return;
@@ -3187,12 +3189,19 @@ $("startVoice").addEventListener("click", async () => {
  $("startVoice").disabled = true;
 
  try {
+  await voiceTones.unlock();
+
   const user = await requireAdultProfile();
 
-  voiceStream = await navigator.mediaDevices.getUserMedia({
-   audio: true,
-   video: false
-  });
+  voiceStream =
+   await navigator.mediaDevices.getUserMedia({
+    audio: {
+     echoCancellation: true,
+     noiseSuppression: true,
+     autoGainControl: true
+    },
+    video: false
+   });
 
   voiceUser = user.uid;
 
@@ -3200,6 +3209,8 @@ $("startVoice").addEventListener("click", async () => {
    preference: $("voiceGender").value,
    updatedAt: serverTimestamp()
   });
+
+  voiceTones.play("search");
 
   $("voiceStatus").textContent =
    "🔎 Recherche d'un partenaire...";
@@ -3210,8 +3221,10 @@ $("startVoice").addEventListener("click", async () => {
 
  } catch (error) {
   await window.stopVoiceCall();
+
   $("voiceStatus").textContent =
-   "Erreur : " + error.message;
+   "❌ Erreur : " + error.message;
+
  } finally {
   voiceBusy = false;
   $("startVoice").disabled = !!voiceStream;
@@ -3219,14 +3232,27 @@ $("startVoice").addEventListener("click", async () => {
 });
 
 window.stopVoiceCall = async function() {
+
+ voiceTones.stop();
+
+ if (voiceTransport) {
+  voiceTransport.close();
+  voiceTransport = null;
+ }
+
  if (voiceStream) {
-  voiceStream.getTracks().forEach(track => track.stop());
+  voiceStream.getTracks().forEach(track => {
+   track.stop();
+  });
+
   voiceStream = null;
  }
 
  try {
   if (voiceUser) {
-   await deleteDoc(doc(db, "voiceQueue", voiceUser));
+   await deleteDoc(
+    doc(db, "voiceQueue", voiceUser)
+   );
   }
  } catch (error) {
   console.error(error);
@@ -3234,8 +3260,11 @@ window.stopVoiceCall = async function() {
 
  voiceUser = null;
 
+ voiceTones.play("end");
+
  $("startVoice").disabled = voiceBusy;
  $("voiceGender").disabled = false;
+
  $("stopVoice").classList.add("hidden");
  $("nextVoice").classList.add("hidden");
 
@@ -3243,17 +3272,26 @@ window.stopVoiceCall = async function() {
   "Prêt à rencontrer quelqu'un";
 };
 
-$("stopVoice").addEventListener("click", window.stopVoiceCall);
+$("stopVoice").addEventListener(
+ "click",
+ window.stopVoiceCall
+);
 
-$("nextVoice").addEventListener("click", async () => {
- if (voiceBusy) return;
- await window.stopVoiceCall();
- $("startVoice").click();
-});
+$("nextVoice").addEventListener(
+ "click",
+ async () => {
+  if (voiceBusy) return;
+
+  await window.stopVoiceCall();
+
+  voiceTones.play("next");
+
+  $("startVoice").click();
+ }
+);
 
 $("voicePage").querySelector("button.secondary")
  .addEventListener("click", window.stopVoiceCall);
- 
  
 </script>
 </body>
