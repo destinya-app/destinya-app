@@ -3218,7 +3218,20 @@ $("startVoice").addEventListener("click", async () => {
   $("stopVoice").classList.remove("hidden");
   $("nextVoice").classList.remove("hidden");
   $("voiceGender").disabled = true;
+const voiceCheck = await getDocs(
+ collection(db, "voiceQueue")
+);
 
+const partners = voiceCheck.docs.filter(
+ item => item.id !== voiceUser
+);
+
+if (partners.length > 0) {
+ $("voiceStatus").textContent =
+  "💕 Partenaire détecté !";
+
+ voiceTones.play("ring");
+ }
  } catch (error) {
   await window.stopVoiceCall();
 
