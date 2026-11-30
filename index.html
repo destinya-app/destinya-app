@@ -3630,6 +3630,170 @@ $("voicePage").querySelector("button.secondary")
   window.stopVoiceCall();
  });
  
+
+let visualStream = null;
+let visualFacing = "user";
+let visualBusy = false;
+let visualSession = 0;
+
+window.stopVisualCall = function() {
+
+ visualSession++;
+
+ if (visualStream) {
+  visualStream.getTracks().forEach(track => {
+   track.stop();
+  });
+ }
+
+ visualStream = null;
+
+ $("localVisual").srcObject = null;
+ $("remoteVisual").srcObject = null;
+
+ $("visualMic").textContent = "🎙️";
+
+ $("startVisual").disabled = false;
+ $("visualGender").disabled = false;
+
+ $("visualStatus").textContent =
+  "Prêt à rencontrer quelqu'un";
+};
+
+async function startVisualCamera() {
+
+ if (visualBusy || visualStream) return;
+
+ visualBusy = true;
+
+ const session = ++visualSession;
+
+ try {
+
+  await requireAdultProfile();
+
+  if (session !== visualSession) return;
+
+  const stream =
+   await navigator.mediaDevices.getUserMedia({
+
+    video: {
+     facingMode: visualFacing,
+     width: { ideal: 720 },
+     height: { ideal: 1280 }
+    },
+
+    audio: {
+     echoCancellation: true,
+     noiseSuppression: true,
+     autoGainControl: true
+    }
+
+   });
+
+  if (session !== visualSession) {
+   stream.getTracks().forEach(t => t.stop());
+   return;
+  }
+
+  visualStream = stream;
+
+  $("localVisual").srcObject = visualStream;
+
+  $("localVisual").muted = true;
+
+  $("localVisual").style.transform =
+   visualFacing === "user"
+    ? "scaleX(-1)"
+    : "none";
+
+  $("startVisual").disabled = true;
+
+  $("visualStatus").textContent =
+   "🟢 Caméra activée";
+
+ } catch (error) {
+
+  if (session === visualSession) {
+   $("visualStatus").textContent =
+    "❌ " + error.message;
+  }
+
+ } finally {
+
+  visualBusy = false;
+
+ }
+}
+
+$("startVisual").addEventListener(
+ "click",
+ startVisualCamera
+);
+
+$("visualMic").addEventListener("click", () => {
+
+ if (!visualStream) return;
+
+ const track = visualStream.getAudioTracks()[0];
+
+ if (!track) return;
+
+ track.enabled = !track.enabled;
+
+ $("visualMic").textContent =
+  track.enabled ? "🎙️" : "🔇";
+
+});
+
+$("visualCamera").addEventListener(
+ "click",
+ async () => {
+
+  if (!visualStream || visualBusy) return;
+
+  window.stopVisualCall();
+
+  visualFacing =
+   visualFacing === "user"
+    ? "environment"
+    : "user";
+
+  await startVisualCamera();
+
+ }
+);
+
+$("stopVisual").addEventListener("click", () => {
+
+ window.stopVisualCall();
+
+});
+
+$("nextVisual").addEventListener(
+ "click",
+ async () => {
+
+  if (visualBusy) return;
+
+  window.stopVisualCall();
+
+  await startVisualCamera();
+
+ }
+);
+
+$("backVisual").addEventListener("click", () => {
+
+ window.stopVisualCall();
+
+});
+
+window.addEventListener("pagehide", () => {
+
+ window.stopVisualCall();
+
+});
  
 </script>
 </body>
