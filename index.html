@@ -3915,10 +3915,11 @@ if (!["homme", "femme"].includes(visualGenre)) {
   await setDoc(
    doc(db, "visualQueue", visualUid),
    {
-    preference: $("visualGender").value,
-    updatedAt: serverTimestamp()
     
+preference: $("visualGender").value,
 genre: visualGenre,
+updatedAt: serverTimestamp()
+    
  
    }
   );
