@@ -3177,18 +3177,181 @@ document.getElementById("detectLocation")
 const voiceTones = createVoiceTones();
 
 
+
+import {
+ updateDoc as voiceUpdate,
+ arrayUnion as voiceUnion
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
 let voiceStream = null;
 let voiceUser = null;
-let voiceBusy = false;
 let voiceTransport = null;
+let voiceBusy = false;
+let voiceCall = null;
+let voiceQueueStop = null;
+let voiceCallStop = null;
+let voiceMatching = false;
+let voiceSession = 0;
+
+async function connectVoice(ref, caller, session) {
+
+ if (session !== voiceSession || !voiceStream) return;
+
+ voiceCall = ref;
+
+ $("voiceStatus").textContent =
+  "💕 Connexion au partenaire...";
+
+ voiceTones.play("ring");
+
+ const pending = [];
+ const received = new Set();
+ let processing = Promise.resolve();
+ let ready = false;
+
+ const transport = createVoiceTransport(
+  voiceStream,
+
+  state => {
+   if (session !== voiceSession) return;
+
+   if (state === "connected") {
+    voiceTones.play("connected");
+
+    $("voiceStatus").textContent =
+     "🟢 Conversation en cours";
+   }
+
+   if (state === "failed") {
+    voiceFailure(new Error("Connexion réseau impossible"));
+   }
+  },
+
+  candidate => {
+   if (session !== voiceSession) return;
+
+   if (!ready) {
+    pending.push(candidate);
+    return;
+   }
+
+   voiceUpdate(ref, {
+    [caller ? "callerIce" : "answerIce"]:
+     voiceUnion(candidate)
+   }).catch(voiceFailure);
+  }
+ );
+
+ voiceTransport = transport;
+ const pc = transport.pc;
+
+ if (caller) {
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+
+  await setDoc(ref, {
+   members: voicePair,
+   offer: {
+    type: offer.type,
+    sdp: offer.sdp
+   },
+   callerIce: [],
+   answerIce: [],
+   status: "connecting",
+   createdAt: serverTimestamp()
+  });
+ }
+
+ ready = true;
+
+ for (const candidate of pending) {
+  await voiceUpdate(ref, {
+   [caller ? "callerIce" : "answerIce"]:
+    voiceUnion(candidate)
+  });
+ }
+
+ voiceCallStop = onSnapshot(ref, snap => {
+
+  processing = processing.then(async () => {
+
+   if (session !== voiceSession) return;
+   if (!snap.exists()) return;
+
+   const data = snap.data();
+
+   if (data.status === "ended") {
+    await window.stopVoiceCall(false);
+    return;
+   }
+
+   if (!caller && data.offer &&
+       !pc.remoteDescription) {
+
+    await pc.setRemoteDescription(data.offer);
+
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+
+    await voiceUpdate(ref, {
+     answer: {
+      type: answer.type,
+      sdp: answer.sdp
+     }
+    });
+   }
+
+   if (caller && data.answer &&
+       !pc.remoteDescription) {
+
+    await pc.setRemoteDescription(data.answer);
+   }
+
+   if (pc.remoteDescription) {
+
+    const candidates = caller
+     ? data.answerIce || []
+     : data.callerIce || [];
+
+    for (const candidate of candidates) {
+
+     const key = JSON.stringify(candidate);
+
+     if (received.has(key)) continue;
+
+     await pc.addIceCandidate(candidate);
+     received.add(key);
+    }
+   }
+
+  }).catch(voiceFailure);
+
+ }, voiceFailure);
+}
+
+let voicePair = [];
+
+async function voiceFailure(error) {
+ console.error(error);
+ await window.stopVoiceCall();
+
+ $("voiceStatus").textContent =
+  "❌ " + error.message;
+}
 
 $("startVoice").addEventListener("click", async () => {
+
  if (voiceBusy || voiceStream) return;
 
  voiceBusy = true;
+ voiceMatching = false;
+
+ const session = ++voiceSession;
+
  $("startVoice").disabled = true;
 
  try {
+
   await voiceTones.unlock();
 
   const user = await requireAdultProfile();
@@ -3205,7 +3368,7 @@ $("startVoice").addEventListener("click", async () => {
 
   voiceUser = user.uid;
 
-  await setDoc(doc(db, "voiceQueue", user.uid), {
+  await setDoc(doc(db, "voiceQueue", voiceUser), {
    preference: $("voiceGender").value,
    updatedAt: serverTimestamp()
   });
@@ -3218,35 +3381,103 @@ $("startVoice").addEventListener("click", async () => {
   $("stopVoice").classList.remove("hidden");
   $("nextVoice").classList.remove("hidden");
   $("voiceGender").disabled = true;
-const voiceCheck = await getDocs(
- collection(db, "voiceQueue")
-);
 
-const partners = voiceCheck.docs.filter(
- item => item.id !== voiceUser
-);
+  voiceQueueStop = onSnapshot(
+   collection(db, "voiceQueue"),
 
-if (partners.length > 0) {
- $("voiceStatus").textContent =
-  "💕 Partenaire détecté !";
+   async snapshot => {
 
- voiceTones.play("ring");
- }
+    if (session !== voiceSession ||
+        voiceMatching) return;
+
+    const waiting = snapshot.docs.filter(item => {
+     const data = item.data();
+
+     return data.updatedAt &&
+      Date.now() - data.updatedAt.toMillis() < 120000 &&
+      data.preference === "tous";
+    }).sort((a, b) => a.id.localeCompare(b.id));
+
+    if (waiting.length !== 2) return;
+
+    const first = waiting[0];
+    const second = waiting[1];
+
+    if (![first.id, second.id].includes(voiceUser))
+     return;
+
+    voiceMatching = true;
+
+    voicePair = [first.id, second.id];
+
+    const callId =
+     first.id + "_" + second.id + "_" +
+     first.data().updatedAt.toMillis() + "_" +
+     second.data().updatedAt.toMillis();
+
+    const ref = doc(db, "voiceCalls", callId);
+
+    if (voiceUser === first.id) {
+
+     await connectVoice(ref, true, session);
+
+    } else {
+
+     const callsQuery = query(
+      collection(db, "voiceCalls"),
+      where("members", "array-contains", voiceUser)
+     );
+
+     voiceCallStop = onSnapshot(callsQuery, calls => {
+
+      const found = calls.docs.find(item =>
+       item.id === callId &&
+       item.data().status === "connecting"
+      );
+
+      if (!found || session !== voiceSession) return;
+
+      voiceCallStop?.();
+      voiceCallStop = null;
+
+      connectVoice(ref, false, session)
+       .catch(voiceFailure);
+
+     }, voiceFailure);
+    }
+   },
+
+   voiceFailure
+  );
+
  } catch (error) {
-  await window.stopVoiceCall();
 
-  $("voiceStatus").textContent =
-   "❌ Erreur : " + error.message;
+  await voiceFailure(error);
 
  } finally {
+
   voiceBusy = false;
   $("startVoice").disabled = !!voiceStream;
  }
 });
 
-window.stopVoiceCall = async function() {
+window.stopVoiceCall = async function(notify = true) {
 
+ voiceSession++;
  voiceTones.stop();
+
+ voiceQueueStop?.();
+ voiceCallStop?.();
+
+ voiceQueueStop = null;
+ voiceCallStop = null;
+
+ const ref = voiceCall;
+ const uid = voiceUser;
+
+ voiceCall = null;
+ voiceUser = null;
+ voiceMatching = false;
 
  if (voiceTransport) {
   voiceTransport.close();
@@ -3254,28 +3485,38 @@ window.stopVoiceCall = async function() {
  }
 
  if (voiceStream) {
-  voiceStream.getTracks().forEach(track => {
-   track.stop();
-  });
+  voiceStream.getTracks().forEach(track =>
+   track.stop()
+  );
 
   voiceStream = null;
  }
 
  try {
-  if (voiceUser) {
-   await deleteDoc(
-    doc(db, "voiceQueue", voiceUser)
-   );
+
+  if (ref && notify !== false) {
+   await voiceUpdate(ref, {
+    status: "ended"
+   });
   }
+
  } catch (error) {
   console.error(error);
  }
 
- voiceUser = null;
+ try {
+
+  if (uid) {
+   await deleteDoc(doc(db, "voiceQueue", uid));
+  }
+
+ } catch (error) {
+  console.error(error);
+ }
 
  voiceTones.play("end");
 
- $("startVoice").disabled = voiceBusy;
+ $("startVoice").disabled = false;
  $("voiceGender").disabled = false;
 
  $("stopVoice").classList.add("hidden");
@@ -3285,26 +3526,26 @@ window.stopVoiceCall = async function() {
   "Prêt à rencontrer quelqu'un";
 };
 
-$("stopVoice").addEventListener(
- "click",
- window.stopVoiceCall
-);
+$("stopVoice").addEventListener("click", () => {
+ window.stopVoiceCall();
+});
 
-$("nextVoice").addEventListener(
- "click",
- async () => {
-  if (voiceBusy) return;
+$("nextVoice").addEventListener("click", async () => {
 
-  await window.stopVoiceCall();
+ if (voiceBusy) return;
 
-  voiceTones.play("next");
+ await window.stopVoiceCall();
 
-  $("startVoice").click();
- }
-);
+ voiceTones.play("next");
+
+ $("startVoice").click();
+});
 
 $("voicePage").querySelector("button.secondary")
- .addEventListener("click", window.stopVoiceCall);
+ .addEventListener("click", () => {
+  window.stopVoiceCall();
+ });
+ 
  
 </script>
 </body>
