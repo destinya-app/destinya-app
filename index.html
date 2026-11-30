@@ -3631,46 +3631,235 @@ $("voicePage").querySelector("button.secondary")
  });
  
 
+
+import {
+ createVisualTransport
+} from "./visual-rtc.js";
+
+const visualTones = createVoiceTones();
+
 let visualStream = null;
+let visualTransport = null;
 let visualFacing = "user";
 let visualBusy = false;
 let visualSession = 0;
+let visualUid = null;
+let visualCall = null;
+let visualQueueStop = null;
+let visualCallStop = null;
+let visualMatching = false;
 
-window.stopVisualCall = function() {
+async function visualError(error, session) {
 
- visualSession++;
+ if (session !== visualSession) return;
 
- if (visualStream) {
-  visualStream.getTracks().forEach(track => {
-   track.stop();
-  });
- }
+ console.error(error);
 
- visualStream = null;
-
- $("localVisual").srcObject = null;
- $("remoteVisual").srcObject = null;
-
- $("visualMic").textContent = "🎙️";
-
- $("startVisual").disabled = false;
- $("visualGender").disabled = false;
+ await window.stopVisualCall();
 
  $("visualStatus").textContent =
-  "Prêt à rencontrer quelqu'un";
-};
+  "❌ " + error.message;
+}
+
+async function connectVisual(
+ ref, members, caller, session
+) {
+
+ if (session !== visualSession) return;
+
+ visualCall = ref;
+
+ visualTones.play("ring");
+
+ $("visualStatus").textContent =
+  "💕 Connexion au partenaire...";
+
+ const pending = [];
+ const received = new Set();
+
+ let ready = false;
+ let processing = Promise.resolve();
+
+ visualTransport = createVisualTransport(
+
+  visualStream,
+
+  $("remoteVisual"),
+
+  state => {
+
+   if (session !== visualSession) return;
+
+   if (state === "connected") {
+
+    visualTones.play("connected");
+
+    $("visualStatus").textContent =
+     "🟢 Partenaire connecté";
+
+   }
+
+   if (state === "failed") {
+
+    visualError(
+     new Error("Connexion vidéo impossible"),
+     session
+    );
+
+   }
+
+  },
+
+  candidate => {
+
+   if (session !== visualSession) return;
+
+   if (!ready) {
+    pending.push(candidate);
+    return;
+   }
+
+   voiceUpdate(ref, {
+    [caller ? "callerIce" : "answerIce"]:
+     voiceUnion(candidate)
+   }).catch(error =>
+    visualError(error, session)
+   );
+
+  }
+
+ );
+
+ const pc = visualTransport.pc;
+
+ if (caller) {
+
+  const offer = await pc.createOffer();
+
+  await pc.setLocalDescription(offer);
+
+  if (session !== visualSession) return;
+
+  await setDoc(ref, {
+
+   members: members,
+
+   offer: {
+    type: offer.type,
+    sdp: offer.sdp
+   },
+
+   callerIce: [],
+   answerIce: [],
+   status: "connecting",
+   createdAt: serverTimestamp()
+
+  });
+
+ }
+
+ if (session !== visualSession) return;
+
+ ready = true;
+
+ for (const candidate of pending) {
+
+  await voiceUpdate(ref, {
+
+   [caller ? "callerIce" : "answerIce"]:
+    voiceUnion(candidate)
+
+  });
+
+ }
+
+ visualCallStop = onSnapshot(ref, snap => {
+
+  processing = processing.then(async () => {
+
+   if (session !== visualSession) return;
+   if (!snap.exists()) return;
+
+   const data = snap.data();
+
+   if (data.status === "ended") {
+
+    await window.stopVisualCall(false);
+    return;
+
+   }
+
+   if (!caller && data.offer &&
+       !pc.remoteDescription) {
+
+    await pc.setRemoteDescription(data.offer);
+
+    const answer = await pc.createAnswer();
+
+    await pc.setLocalDescription(answer);
+
+    await voiceUpdate(ref, {
+
+     answer: {
+      type: answer.type,
+      sdp: answer.sdp
+     }
+
+    });
+
+   }
+
+   if (caller && data.answer &&
+       !pc.remoteDescription) {
+
+    await pc.setRemoteDescription(data.answer);
+
+   }
+
+   if (pc.remoteDescription) {
+
+    const candidates = caller
+     ? data.answerIce || []
+     : data.callerIce || [];
+
+    for (const candidate of candidates) {
+
+     const key = JSON.stringify(candidate);
+
+     if (received.has(key)) continue;
+
+     await pc.addIceCandidate(candidate);
+
+     received.add(key);
+
+    }
+
+   }
+
+  }).catch(error =>
+   visualError(error, session)
+  );
+
+ }, error => visualError(error, session));
+
+}
 
 async function startVisualCamera() {
 
  if (visualBusy || visualStream) return;
 
  visualBusy = true;
+ visualMatching = false;
 
  const session = ++visualSession;
 
+ $("startVisual").disabled = true;
+
  try {
 
-  await requireAdultProfile();
+  await visualTones.unlock();
+
+  const user = await requireAdultProfile();
 
   if (session !== visualSession) return;
 
@@ -3692,39 +3881,226 @@ async function startVisualCamera() {
    });
 
   if (session !== visualSession) {
+
    stream.getTracks().forEach(t => t.stop());
    return;
+
   }
 
   visualStream = stream;
+  visualUid = user.uid;
 
-  $("localVisual").srcObject = visualStream;
-
-  $("localVisual").muted = true;
+  $("localVisual").srcObject = stream;
 
   $("localVisual").style.transform =
    visualFacing === "user"
     ? "scaleX(-1)"
     : "none";
 
-  $("startVisual").disabled = true;
+  $("visualGender").disabled = true;
+
+  await setDoc(
+   doc(db, "visualQueue", visualUid),
+   {
+    preference: $("visualGender").value,
+    updatedAt: serverTimestamp()
+   }
+  );
+
+  if (session !== visualSession) return;
+
+  visualTones.play("search");
 
   $("visualStatus").textContent =
-   "🟢 Caméra activée";
+   "🔎 Recherche d'un partenaire...";
+
+  visualQueueStop = onSnapshot(
+
+   collection(db, "visualQueue"),
+
+   async snapshot => {
+
+    if (session !== visualSession ||
+        visualMatching) return;
+
+    try {
+
+     const waiting = snapshot.docs.filter(item => {
+
+      const data = item.data();
+
+      return data.updatedAt &&
+       Date.now() -
+        data.updatedAt.toMillis() < 120000 &&
+       data.preference === "tous";
+
+     }).sort((a,b) => a.id.localeCompare(b.id));
+
+     if (waiting.length !== 2) return;
+
+     const first = waiting[0];
+     const second = waiting[1];
+
+     const members = [first.id, second.id];
+
+     if (!members.includes(visualUid)) return;
+
+     visualMatching = true;
+
+     const callId =
+      first.id + "_" + second.id + "_" +
+      first.data().updatedAt.toMillis() + "_" +
+      second.data().updatedAt.toMillis();
+
+     const ref = doc(db, "visualCalls", callId);
+
+     if (visualUid === first.id) {
+
+      await connectVisual(
+       ref, members, true, session
+      );
+
+     } else {
+
+      const callsQuery = query(
+
+       collection(db, "visualCalls"),
+
+       where("members", "array-contains", visualUid)
+
+      );
+
+      visualCallStop = onSnapshot(
+
+       callsQuery,
+
+       calls => {
+
+        if (session !== visualSession) return;
+
+        const found = calls.docs.find(item =>
+         item.id === callId &&
+         item.data().status === "connecting"
+        );
+
+        if (!found) return;
+
+        visualCallStop?.();
+        visualCallStop = null;
+
+        connectVisual(
+         ref, members, false, session
+        ).catch(error =>
+         visualError(error, session)
+        );
+
+       },
+
+       error => visualError(error, session)
+
+      );
+
+     }
+
+    } catch (error) {
+
+     await visualError(error, session);
+
+    }
+
+   },
+
+   error => visualError(error, session)
+
+  );
 
  } catch (error) {
 
-  if (session === visualSession) {
-   $("visualStatus").textContent =
-    "❌ " + error.message;
-  }
+  await visualError(error, session);
 
  } finally {
 
   visualBusy = false;
 
+  $("startVisual").disabled = !!visualStream;
+
  }
+
 }
+
+window.stopVisualCall = async function(notify = true) {
+
+ visualSession++;
+
+ visualTones.stop();
+
+ visualQueueStop?.();
+ visualCallStop?.();
+
+ visualQueueStop = null;
+ visualCallStop = null;
+
+ const ref = visualCall;
+ const uid = visualUid;
+
+ visualCall = null;
+ visualUid = null;
+ visualMatching = false;
+
+ if (visualTransport) {
+
+  visualTransport.close();
+  visualTransport = null;
+
+ }
+
+ if (visualStream) {
+
+  visualStream.getTracks().forEach(t => t.stop());
+  visualStream = null;
+
+ }
+
+ $("localVisual").srcObject = null;
+ $("remoteVisual").srcObject = null;
+
+ $("visualMic").textContent = "🎙️";
+
+ $("visualStatus").textContent =
+  "Prêt à rencontrer quelqu'un";
+
+ try {
+
+  if (ref && notify !== false) {
+
+   await voiceUpdate(ref, {
+    status: "ended"
+   });
+
+  }
+
+ } catch (error) {
+  console.error(error);
+ }
+
+ try {
+
+  if (uid) {
+
+   await deleteDoc(doc(db, "visualQueue", uid));
+
+  }
+
+ } catch (error) {
+  console.error(error);
+ }
+
+ visualTones.play("end");
+
+ $("startVisual").disabled = false;
+ $("visualGender").disabled = false;
+
+};
 
 $("startVisual").addEventListener(
  "click",
@@ -3752,14 +4128,66 @@ $("visualCamera").addEventListener(
 
   if (!visualStream || visualBusy) return;
 
-  window.stopVisualCall();
+  visualBusy = true;
 
-  visualFacing =
-   visualFacing === "user"
+  const session = visualSession;
+  let newStream;
+
+  try {
+
+   const facing = visualFacing === "user"
     ? "environment"
     : "user";
 
-  await startVisualCamera();
+   newStream =
+    await navigator.mediaDevices.getUserMedia({
+     video: { facingMode: facing },
+     audio: false
+    });
+
+   if (session !== visualSession) return;
+
+   const track = newStream.getVideoTracks()[0];
+
+   if (visualTransport) {
+
+    await visualTransport.replaceCamera(track);
+
+   }
+
+   if (session !== visualSession) return;
+
+   visualStream.getVideoTracks().forEach(old => {
+
+    visualStream.removeTrack(old);
+    old.stop();
+
+   });
+
+   visualStream.addTrack(track);
+
+   newStream = null;
+
+   visualFacing = facing;
+
+   $("localVisual").srcObject = visualStream;
+
+   $("localVisual").style.transform =
+    facing === "user"
+     ? "scaleX(-1)"
+     : "none";
+
+  } catch (error) {
+
+   console.error(error);
+
+  } finally {
+
+   newStream?.getTracks().forEach(t => t.stop());
+
+   visualBusy = false;
+
+  }
 
  }
 );
@@ -3770,18 +4198,17 @@ $("stopVisual").addEventListener("click", () => {
 
 });
 
-$("nextVisual").addEventListener(
- "click",
- async () => {
+$("nextVisual").addEventListener("click", async () => {
 
-  if (visualBusy) return;
+ if (visualBusy) return;
 
-  window.stopVisualCall();
+ await window.stopVisualCall();
 
-  await startVisualCamera();
+ visualTones.play("next");
 
- }
-);
+ await startVisualCamera();
+
+});
 
 $("backVisual").addEventListener("click", () => {
 
@@ -3794,6 +4221,7 @@ window.addEventListener("pagehide", () => {
  window.stopVisualCall();
 
 });
+  
  
 </script>
 </body>
