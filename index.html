@@ -3860,6 +3860,19 @@ async function startVisualCamera() {
   await visualTones.unlock();
 
   const user = await requireAdultProfile();
+  
+const visualProfile = await getDoc(
+ doc(db, "Users", user.uid)
+);
+
+const visualGenre = visualProfile.data()?.genre;
+
+if (!["homme", "femme"].includes(visualGenre)) {
+ throw new Error(
+  "Renseigne ton genre dans ton profil."
+ );
+}
+  
 
   if (session !== visualSession) return;
 
@@ -3904,6 +3917,9 @@ async function startVisualCamera() {
    {
     preference: $("visualGender").value,
     updatedAt: serverTimestamp()
+    
+genre: visualGenre,
+ 
    }
   );
 
