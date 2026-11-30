@@ -3169,7 +3169,12 @@ document.getElementById("detectLocation")
     }
   );
 });
- 
+ import {
+ createVoiceTransport,
+ createVoiceTones
+} from "./voice-rtc.js";
+
+const voiceTones = createVoiceTones();
 
 let voiceStream = null;
 let voiceUser = null;
