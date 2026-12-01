@@ -4300,7 +4300,43 @@ $("nextVisual").addEventListener("click", async () => {
 
 });
 
-$("backVisual").addEventListener("click", () => {
+$("blockVisual").addEventListener("click", async () => {
+
+ const user = auth.currentUser;
+ const partner = visualPartnerUid;
+
+ if (!user || !partner) {
+  alert("Aucun partenaire à bloquer.");
+  return;
+ }
+
+ if (!confirm("Veux-tu bloquer cette personne ?")) {
+  return;
+ }
+
+ try {
+
+  await setDoc(
+   doc(db, "blocks", user.uid, "users", partner),
+   {
+    createdAt: serverTimestamp()
+   }
+  );
+
+  if (visualPartnerUid === partner) {
+   await window.stopVisualCall();
+  }
+
+  alert("Utilisateur bloqué.");
+
+ } catch (error) {
+
+  console.error(error);
+  alert("Impossible de bloquer cet utilisateur.");
+
+ }
+
+});
 
  window.stopVisualCall();
 
