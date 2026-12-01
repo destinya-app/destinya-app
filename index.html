@@ -3232,14 +3232,7 @@ $("startRecording").addEventListener("click", async () => {
      "🎙️ Message vocal envoyé !";
 
    } catch (error) {
-    $("recordingStatus").textContent =
-       let ready = false;
-  const pending = [];
-
-  const transport = createVoiceTransport(
-    voiceStream,
-    state => {
-      if (session !== voiceSession) return;
+    $("recordingStatus").textContent 
      errorText(error);
    } finally {
     audioChunks = [];
