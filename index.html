@@ -3233,6 +3233,13 @@ $("startRecording").addEventListener("click", async () => {
 
    } catch (error) {
     $("recordingStatus").textContent =
+       let ready = false;
+  const pending = [];
+
+  const transport = createVoiceTransport(
+    voiceStream,
+    state => {
+      if (session !== voiceSession) return;
      errorText(error);
    } finally {
     audioChunks = [];
