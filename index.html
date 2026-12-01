@@ -4333,7 +4333,24 @@ $("blockVisual").addEventListener("click", async () => {
 
   console.error(error);
   alert("Impossible de bloquer cet utilisateur.");
+const partnerUid = members.find(
+ uid => uid !== visualUid
+);
 
+const blocked = await getDoc(
+ doc(db, "blocks", visualUid, "users", partnerUid)
+);
+
+if (
+ session !== visualSession ||
+ visualMatching
+) return;
+
+if (blocked.exists()) {
+ $("visualStatus").textContent =
+  "🔎 Recherche d'un autre partenaire...";
+ return;
+ }
  }
 
 });
