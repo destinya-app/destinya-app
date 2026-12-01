@@ -3723,7 +3723,9 @@ async function connectVisual(
  if (session !== visualSession) return;
 
  visualCall = ref;
-
+visualPartnerUid = members.find(
+ uid => uid !== visualUid
+) || null;
  visualTones.play("ring");
 
  $("visualStatus").textContent =
