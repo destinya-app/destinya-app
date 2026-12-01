@@ -1776,22 +1776,20 @@ $("editProfileForm").addEventListener(
    const publicSnapshot =
     await getDoc(publicRef);
 
-   if (publicSnapshot.exists()) {
-    await setDoc(publicRef, {
-     ...publicSnapshot.data(),
-
-     pseudo: profile.pseudo,
-     age: profile.age,
-     ville: profile.ville,
-     objectif: profile.objectif,
-     bio: profile.bio,
-     genre: profile.genre || "",
-     orientation: profile.orientation || "",
-     
-
-     updatedAt: serverTimestamp()
-    });
-   }
+   await setDoc(publicRef, {
+  ...(publicSnapshot.exists()
+    ? publicSnapshot.data()
+    : {}),
+  pseudo: profile.pseudo,
+  age: profile.age,
+  ville: profile.ville,
+  objectif: profile.objectif,
+  bio: profile.bio,
+  genre: profile.genre || "",
+  orientation: profile.orientation || "",
+  visible: true,
+  updatedAt: serverTimestamp()
+});
 
    showPage("account");
 
