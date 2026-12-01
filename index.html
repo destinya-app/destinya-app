@@ -2967,7 +2967,7 @@ async function openChat(matchId, name) {
    snapshot => {
     currentMessages = snapshot;
     refreshMessages();
-   },
+      },
    error => notice(errorText(error))
   );
 
@@ -2976,6 +2976,21 @@ async function openChat(matchId, name) {
    stopMessages();
   };
 
+ } catch (error) {
+  stopChat();
+  notice(errorText(error));
+ }
+}
+
+/* =========================================
+   ENVOYER UN MESSAGE TEXTE
+========================================= */
+
+$("chatForm").addEventListener("submit", async event => {
+ event.preventDefault();
+
+ const input = $("chatInput");
+ const content = input.value.trim();
 /* =========================================
    ENVOYER UN MESSAGE TEXTE
 ========================================= */
