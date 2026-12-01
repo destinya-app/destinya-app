@@ -2469,7 +2469,7 @@ window.stopChat = stopChat;
    AFFICHER UN MESSAGE
 ========================================= */
 
-function renderChatMessage(data, user, messageId, matchId) {
+async function renderChatMessage(data, user, messageId, matchId) {
  const bubble = document.createElement("div");
 
  bubble.className = "bubble " +
