@@ -508,7 +508,6 @@ Retour
 ❤️ J'aime
 </button>
 </div>
-<small id="demoNotice"></small>
 <button id="loadMore" class="secondary hidden">
 Charger d'autres profils
 </button>
@@ -819,9 +818,6 @@ document.getElementById("profileOrientation").textContent =
    span.textContent=item;
    interests.appendChild(span);
   });
-
- document.getElementById("demoNotice").textContent=
-  "Un match apparaît lorsque deux membres se likent.";
 }
 
 async function nextProfile(liked = false){
