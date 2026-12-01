@@ -2738,7 +2738,41 @@ function renderChatMessage(data, user, messageId, matchId) {
     { hour: "2-digit", minute: "2-digit" }
    )
   : "Envoi...";
+ let pressTimer;
+ let startX;
+ let startY;
 
+ bubble.addEventListener("pointerdown", event => {
+  if (event.target.closest("button, video, audio")) return;
+
+  startX = event.clientX;
+  startY = event.clientY;
+
+  clearTimeout(pressTimer);
+
+  pressTimer = setTimeout(() => {
+   openMessageMenu(data, user, messageId, matchId);
+  }, 600);
+ });
+
+ bubble.addEventListener("pointermove", event => {
+  if (
+   Math.abs(event.clientX - startX) > 10 ||
+   Math.abs(event.clientY - startY) > 10
+  ) {
+   clearTimeout(pressTimer);
+  }
+ });
+
+ ["pointerup", "pointercancel", "pointerleave"].forEach(type => {
+  bubble.addEventListener(type, () => {
+   clearTimeout(pressTimer);
+  });
+ });
+
+ bubble.addEventListener("contextmenu", event => {
+  event.preventDefault();
+ });
  bubble.appendChild(time);
 
  return bubble;
