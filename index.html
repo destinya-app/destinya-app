@@ -2797,33 +2797,42 @@ async function openChat(matchId, name) {
   let currentMessages = null;
   let hiddenReady = false;
 
-  function refreshMessages() {
-   if (!hiddenReady || !currentMessages) return;
-   if (activeMatchId !== matchId) return;
+ let renderVersion = 0;
 
-   const list = $("chatList");
-   list.replaceChildren();
+async function refreshMessages() {
+ if (!hiddenReady || !currentMessages) return;
+ if (activeMatchId !== matchId) return;
 
-   const messages = [...currentMessages.docs]
-    .reverse()
-    .filter(item => !hiddenIds.has(item.id));
+ const version = ++renderVersion;
+ const list = $("chatList");
 
-   if (messages.length === 0) {
-    const paragraph = document.createElement("p");
-    paragraph.textContent =
-     "Dis bonjour pour commencer 💗";
-    list.appendChild(paragraph);
-   }
+ const messages = [...currentMessages.docs]
+  .reverse()
+  .filter(item => !hiddenIds.has(item.id));
 
-   for (const item of messages) {
-    list.appendChild(
-     renderChatMessage(
-      item.data(), user, item.id, matchId
-     )
-    );
-   }
+ const fragment = document.createDocumentFragment();
 
-   list.scrollTop = list.scrollHeight;
+ if (messages.length === 0) {
+  const paragraph = document.createElement("p");
+  paragraph.textContent =
+   "Dis bonjour pour commencer 💗";
+  fragment.appendChild(paragraph);
+ }
+
+ for (const item of messages) {
+  const message = await renderChatMessage(
+   item.data(), user, item.id, matchId
+  );
+  fragment.appendChild(message);
+ }
+
+ if (
+  version !== renderVersion ||
+  activeMatchId !== matchId
+ ) return;
+
+ list.replaceChildren(fragment);
+ list.scrollTop = list.scrollHeight;
   }
 
   const stopHidden = onSnapshot(
