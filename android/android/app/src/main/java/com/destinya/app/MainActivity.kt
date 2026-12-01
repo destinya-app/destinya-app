@@ -1,4 +1,3 @@
-
 package com.destinya.app
 
 import android.app.Activity
@@ -7,6 +6,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
+import android.Manifest
+import android.content.pm.PackageManager
 
 class MainActivity : Activity() {
 
@@ -19,17 +21,49 @@ class MainActivity : Activity() {
         setContentView(webView)
 
         webView.webViewClient = WebViewClient()
-        webView.webChromeClient = WebChromeClient()
+
+        webView.webChromeClient = object : WebChromeClient() {
+
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    if (
+                        request.origin.scheme != "https" ||
+                        request.origin.host != "destinya-app.pages.dev"
+                    ) {
+                        request.deny()
+                        return@runOnUiThread
+                    }
+
+                    val allowed = request.resources.filter {
+                        when (it) {
+                            PermissionRequest.RESOURCE_VIDEO_CAPTURE ->
+                                checkSelfPermission(Manifest.permission.CAMERA) ==
+                                    PackageManager.PERMISSION_GRANTED
+
+                            PermissionRequest.RESOURCE_AUDIO_CAPTURE ->
+                                checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                                    PackageManager.PERMISSION_GRANTED
+
+                            else -> false
+                        }
+                    }
+
+                    if (allowed.isNotEmpty()) {
+                        request.grant(allowed.toTypedArray())
+                    } else {
+                        request.deny()
+                    }
+                }
+            }
+        }
 
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
+        webView.settings.mediaPlaybackRequiresUserGesture = false
 
-        CookieManager.getInstance()
-            .setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptCookie(true)
 
-        webView.loadUrl(
-            "https://destinya-app.pages.dev/"
-        )
+        webView.loadUrl("https://destinya-app.pages.dev/")
     }
 
     override fun onBackPressed() {
