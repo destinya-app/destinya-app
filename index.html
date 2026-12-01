@@ -3333,25 +3333,7 @@ let voiceSession = 0;
 
 async function connectVoice(ref, caller, session) {
 
- if (session !== voiceSession || !voiceStream) return;
 
- voiceCall = ref;
-
- $("voiceStatus").textContent =
-  "💕 Connexion au partenaire...";
-
- voiceTones.play("ring");
-
- const pending = [];
- const received = new Set();
- let processing = Promise.resolve();
- let ready = false;
-
- const transport = createVoiceTransport(
-  voiceStream,
-
-  state => {
-   if (session !== voiceSession) return;
 
    if (state === "connected") {
     voiceTones.play("connected");
