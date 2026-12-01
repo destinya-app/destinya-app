@@ -2991,15 +2991,7 @@ $("chatForm").addEventListener("submit", async event => {
 
  const input = $("chatInput");
  const content = input.value.trim();
-/* =========================================
-   ENVOYER UN MESSAGE TEXTE
-========================================= */
 
-$("chatForm").addEventListener("submit", async event => {
- event.preventDefault();
-
- const input = $("chatInput");
- const content = input.value.trim();
 
  if (!activeMatchId || !content || sending) return;
 
