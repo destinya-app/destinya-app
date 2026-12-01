@@ -2800,7 +2800,7 @@ async function openChat(matchId, name) {
 
     for (const item of messages) {
      list.appendChild(
-      renderChatMessage(item.data(), user)
+     renderChatMessage(item.data(), user, item.id, matchId)
      );
     }
 
