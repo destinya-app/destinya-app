@@ -4015,7 +4015,24 @@ if (waiting.length === 2) {
      const members = [first.id, second.id];
 
      if (!members.includes(visualUid)) return;
+const partnerUid = members.find(
+ uid => uid !== visualUid
+);
 
+const blocked = await getDoc(
+ doc(db, "blocks", visualUid, "users", partnerUid)
+);
+
+if (
+ session !== visualSession ||
+ visualMatching
+) return;
+
+if (blocked.exists()) {
+ $("visualStatus").textContent =
+  "🔎 Recherche d'un autre partenaire...";
+ return;
+}
      visualMatching = true;
 
      const callId =
@@ -4315,24 +4332,7 @@ $("blockVisual").addEventListener("click", async () => {
 
   console.error(error);
   alert("Impossible de bloquer cet utilisateur.");
-const partnerUid = members.find(
- uid => uid !== visualUid
-);
 
-const blocked = await getDoc(
- doc(db, "blocks", visualUid, "users", partnerUid)
-);
-
-if (
- session !== visualSession ||
- visualMatching
-) return;
-
-if (blocked.exists()) {
- $("visualStatus").textContent =
-  "🔎 Recherche d'un autre partenaire...";
- return;
- }
  }
 
 });
