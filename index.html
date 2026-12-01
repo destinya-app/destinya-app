@@ -319,13 +319,6 @@ Actualiser la vérification
 <button id="editProfile" class="primary">
 ✏️ Compléter mon profil
 </button>
-<button id="publishProfile" class="primary">
-🌸 Rendre mon profil visible
-</button>
-<button id="hideProfile" class="secondary">
-🔒 Masquer mon profil
-</button>
-<small id="visibilityInfo">Ton profil est privé.</small>
 <button id="discoverReal" class="primary">
 💕 Découvrir les membres
 </button>
@@ -1535,7 +1528,6 @@ function renderAccount(user) {
   user.emailVerified
  );
 
- refreshVisibility();
 }
 
 /* ÉTAT DE CONNEXION */
@@ -1901,30 +1893,7 @@ $("publishProfile").addEventListener(
 $("hideProfile").addEventListener(
  "click",
  async () => {
-  const user = auth.currentUser;
-
-  if (!user) {
-   return;
-  }
-
-  try {
-   await deleteDoc(
-    doc(
-     db,
-     "publicProfiles",
-     user.uid
-    )
-   );
-
-   await refreshVisibility();
-
-   notice("🔒 Profil masqué.");
-
-  } catch (error) {
-   notice(errorText(error));
-  }
- }
-);
+ 
 
 /* =========================================
    VÉRIFIER LE PROFIL ADULTE
