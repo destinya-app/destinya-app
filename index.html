@@ -4337,6 +4337,53 @@ $("blockVisual").addEventListener("click", async () => {
  }
 
 });
+ $("reportVisual").addEventListener("click", async () => {
+
+ const user = auth.currentUser;
+ const partner = visualPartnerUid;
+
+ if (!user || !partner) {
+  alert("Aucun partenaire à signaler.");
+  return;
+ }
+
+ const reason = prompt(
+  "Pourquoi souhaites-tu signaler cette personne ?"
+ );
+
+ if (!reason || !reason.trim()) return;
+
+ if (reason.trim().length > 200) {
+  alert("200 caractères maximum.");
+  return;
+ }
+
+ try {
+
+  await addDoc(
+   collection(db, "reports"),
+   {
+    reporterId: user.uid,
+    reportedId: partner,
+    reason: reason.trim(),
+    createdAt: serverTimestamp()
+   }
+  );
+
+  if (visualPartnerUid === partner) {
+   await window.stopVisualCall();
+  }
+
+  alert("Signalement envoyé. Merci.");
+
+ } catch (error) {
+
+  console.error(error);
+  alert("Impossible d'envoyer le signalement.");
+
+ }
+
+});
 $("backVisual").addEventListener("click", () => {
  window.stopVisualCall();
 
