@@ -23,6 +23,20 @@ class MainActivity : Activity() {
         webView.webViewClient = WebViewClient()
 
         webView.webChromeClient = object : WebChromeClient() {
+override fun onConsoleMessage(
+    message: android.webkit.ConsoleMessage
+): Boolean {
+    if (message.messageLevel() ==
+        android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+        android.widget.Toast.makeText(
+            this@MainActivity,
+            message.message() + " - Ligne " +
+                message.lineNumber(),
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
+    return true
+}
 
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
