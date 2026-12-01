@@ -3341,7 +3341,13 @@ let voiceSession = 0;
 async function connectVoice(ref, caller, session) {
 
 
+  let ready = false;
+  const pending = [];
 
+  const transport = createVoiceTransport(
+    voiceStream,
+    state => {
+      if (session !== voiceSession) return;
    if (state === "connected") {
     voiceTones.play("connected");
 
