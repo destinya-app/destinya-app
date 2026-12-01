@@ -3232,7 +3232,7 @@ $("startRecording").addEventListener("click", async () => {
      "🎙️ Message vocal envoyé !";
 
    } catch (error) {
-    $("recordingStatus").textContent 
+    $("recordingStatus").textContent =
      errorText(error);
    } finally {
     audioChunks = [];
