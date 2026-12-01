@@ -2477,13 +2477,29 @@ function renderChatMessage(data, user, messageId, matchId) {
 
  const type = data.type || "text";
 
- const url = typeof data.mediaUrl === "string"
-  ? data.mediaUrl
-  : typeof data.imageUrl === "string"
-   ? data.imageUrl
-   : "";
+ const mediaPath = typeof data.mediaUrl === "string"
+ ? data.mediaUrl
+ : typeof data.imageUrl === "string"
+  ? data.imageUrl
+  : "";
 
- if (url.startsWith("https://")) {
+let url = "";
+
+if (
+ mediaPath.startsWith("matchMedia/" + matchId + "/") ||
+ mediaPath.startsWith("matchPhotos/" + matchId + "/")
+) {
+ try {
+  const blob = await getBlob(
+   ref(getStorage(), mediaPath)
+  );
+  url = URL.createObjectURL(blob);
+ } catch (error) {
+  console.error("Media inaccessible", error);
+ }
+}
+
+if (url.startsWith("blob:")) {
   if (type === "image" || type === "gif") {
    const image = document.createElement("img");
    image.src = url;
