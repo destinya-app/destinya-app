@@ -2914,39 +2914,67 @@ async function openChat(matchId, name) {
    limit(100)
   );
 
-  unsubscribeChat = onSnapshot(
-   messagesQuery,
-   snapshot => {
-    const list = $("chatList");
-    list.replaceChildren();
+    let hiddenIds = new Set();
+  let currentMessages = null;
+  let hiddenReady = false;
 
-    if (snapshot.empty) {
-     const paragraph = document.createElement("p");
-     paragraph.textContent =
-      "Dis bonjour pour commencer 💗";
-     list.appendChild(paragraph);
-    }
+  function refreshMessages() {
+   if (!hiddenReady || !currentMessages) return;
+   if (activeMatchId !== matchId) return;
 
-    const messages = [...snapshot.docs].reverse();
+   const list = $("chatList");
+   list.replaceChildren();
 
-    for (const item of messages) {
-     list.appendChild(
-     renderChatMessage(item.data(), user, item.id, matchId)
-     );
-    }
+   const messages = [...currentMessages.docs]
+    .reverse()
+    .filter(item => !hiddenIds.has(item.id));
 
-    list.scrollTop = list.scrollHeight;
-   },
-   error => {
-    notice(errorText(error));
+   if (messages.length === 0) {
+    const paragraph = document.createElement("p");
+    paragraph.textContent =
+     "Dis bonjour pour commencer 💗";
+    list.appendChild(paragraph);
    }
+
+   for (const item of messages) {
+    list.appendChild(
+     renderChatMessage(
+      item.data(), user, item.id, matchId
+     )
+    );
+   }
+
+   list.scrollTop = list.scrollHeight;
+  }
+
+  const stopHidden = onSnapshot(
+   collection(
+    db, "matches", matchId,
+    "hiddenMessages", user.uid, "items"
+   ),
+   snapshot => {
+    hiddenIds = new Set(
+     snapshot.docs.map(item => item.id)
+    );
+    hiddenReady = true;
+    refreshMessages();
+   },
+   error => notice(errorText(error))
   );
 
- } catch (error) {
-  stopChat();
-  notice(errorText(error));
- }
-}
+  const stopMessages = onSnapshot(
+   messagesQuery,
+   snapshot => {
+    currentMessages = snapshot;
+    refreshMessages();
+   },
+   error => notice(errorText(error))
+  );
+
+  unsubscribeChat = () => {
+   stopHidden();
+   stopMessages();
+  };
 
 /* =========================================
    ENVOYER UN MESSAGE TEXTE
