@@ -2991,7 +2991,7 @@ async function sendChatMedia(file, expectedMatchId = null) {
    contentType: file.type
   });
 
-  const url = await getDownloadURL(mediaRef);
+  const url = mediaRef.fullPath;
 
   const message = {
    senderId: user.uid,
